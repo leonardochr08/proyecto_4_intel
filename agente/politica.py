@@ -48,7 +48,7 @@ class Contexto:
 
 @dataclass(frozen=True)
 class Veredicto:
-    accion: str  # "permitir" | "denegar" | "escalar"
+    accion: str  # "permitir" | "denegar" | "escalar" (y en la bitácora: "aprobado" | "rechazado")
     razon: str
 
 

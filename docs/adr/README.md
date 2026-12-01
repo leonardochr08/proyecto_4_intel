@@ -18,5 +18,6 @@
 | 014 | Dependencias compatibles con el entorno existente | Reemplazada por 015 |
 | 015 | Entorno virtual propio del proyecto, registrado como kernel | Aceptada |
 | 016 | Búsqueda en el historial con embeddings dentro del servidor MCP | Aceptada (modifica 005 y 013) |
+| 017 | Estructura del grafo con aprobación | Aceptada |
 
 Formato: Estado, Contexto, Decisión, Consecuencias. Si una decisión cambia, se agrega un ADR nuevo o se marca como reemplazada; no se borra el historial.

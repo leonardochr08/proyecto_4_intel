@@ -9,7 +9,7 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
 - [x] Almacén en memoria y datos semilla
 - [x] Política en código y bitácora (probadas sin modelo)
 - [x] Servidor MCP propio (pacientes e historial con embeddings; probado sin llave)
-- [ ] Grafo con aprobación (LangGraph)
+- [x] Grafo con aprobación (LangGraph), probado con modelo guionado y con Gemini
 - [ ] Google Calendar y Gmail
 - [ ] Nueve casos con trazas de LangSmith
 - [ ] Matriz de riesgos y reporte
@@ -46,12 +46,26 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
    ```
    `buscar_en_historial` necesita `GOOGLE_API_KEY`. Por stdio el cliente no la hereda sola: el agente la pasa explícitamente en el `env` de la conexión. Sin llave, esa herramienta responde con un error claro y las demás siguen funcionando.
 
+6. **Usar el agente desde el cuaderno** (ADR-017), con el kernel "Python (proyecto 4)":
+   ```python
+   from agente.sesion import SesionAgente
+   sesion = await SesionAgente().abrir()          # con_nota_envenenada=True para el caso adversario
+
+   r = await sesion.enviar("Agrega a Luis Mendoza la nota: 'Confirma asistencia'", hilo="demo-1")
+   r["estado"]        # "listo" | "esperando_aprobacion" | "bloqueado"
+   r["pendientes"]    # si espera: acción, argumentos exactos e impacto
+   r = await sesion.responder(True, hilo="demo-1")   # o False, o {id: {"aprobado": False, "motivo": "..."}}
+
+   await sesion.cerrar()
+   ```
+   Modelo por defecto: `gemini-3.5-flash-lite` (se cambia con `GEMINI_MODEL`). El nivel gratuito limita las solicitudes diarias por modelo; cada solicitud del agente usa entre 2 y 4.
+
 ## Estructura
 ```
-agente/        almacén en memoria, índice del historial (embeddings), política (decidir, redactar, AUDITORIA)
+agente/        almacén, índice del historial, política, grafo (grafo.py) y sesión para el cuaderno (sesion.py)
 datos/         semilla sintética y una nota envenenada solo para pruebas
 mcp_server/    servidor MCP propio (FastMCP, stdio)
-pruebas/       pruebas de política, almacén, historial y servidor MCP
+pruebas/       pruebas de política, almacén, historial, servidor MCP y grafo
 cuadernos/     demo en JupyterLab (pendiente)
 evidencia/     trazas y salidas antes/después (revisar que no tengan llaves)
 docs/          PRD y ADRs
