@@ -12,6 +12,9 @@ google-genai==2.34.0
 langchain-mcp-adapters==0.3.2
 mcp==1.30.0
 
+# Índice del historial (InMemoryVectorStore lo necesita, ADR-016)
+numpy==2.4.6
+
 # Trazas
 langsmith==0.16.4
 

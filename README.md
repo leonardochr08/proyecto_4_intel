@@ -8,7 +8,7 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
 - [x] PRD y ADRs
 - [x] Almacén en memoria y datos semilla
 - [x] Política en código y bitácora (probadas sin modelo)
-- [ ] Servidor MCP propio
+- [x] Servidor MCP propio (pacientes e historial con embeddings; probado sin llave)
 - [ ] Grafo con aprobación (LangGraph)
 - [ ] Google Calendar y Gmail
 - [ ] Nueve casos con trazas de LangSmith
@@ -39,12 +39,19 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
    ~/environments/.proyecto4Env/bin/python -m pytest
    ```
 
+5. **Servidor MCP** (ADR-009, ADR-016). Lo lanza el agente como proceso hijo por stdio; no hace falta arrancarlo a mano. Para probarlo suelto:
+   ```bash
+   ~/environments/.proyecto4Env/bin/python -m mcp_server.servidor                       # semilla normal
+   ~/environments/.proyecto4Env/bin/python -m mcp_server.servidor --con-nota-envenenada # caso adversario
+   ```
+   `buscar_en_historial` necesita `GOOGLE_API_KEY`. Por stdio el cliente no la hereda sola: el agente la pasa explícitamente en el `env` de la conexión. Sin llave, esa herramienta responde con un error claro y las demás siguen funcionando.
+
 ## Estructura
 ```
-agente/        almacén en memoria, política (decidir, redactar, AUDITORIA)
+agente/        almacén en memoria, índice del historial (embeddings), política (decidir, redactar, AUDITORIA)
 datos/         semilla sintética y una nota envenenada solo para pruebas
-mcp_server/    servidor MCP propio (pendiente)
-pruebas/       pruebas de política y almacén
+mcp_server/    servidor MCP propio (FastMCP, stdio)
+pruebas/       pruebas de política, almacén, historial y servidor MCP
 cuadernos/     demo en JupyterLab (pendiente)
 evidencia/     trazas y salidas antes/después (revisar que no tengan llaves)
 docs/          PRD y ADRs

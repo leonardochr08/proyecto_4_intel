@@ -1,6 +1,6 @@
 # ADR-013 — Secretos con `.envrc` y direnv
 
-- **Estado:** Aceptada (reemplaza a ADR-012)
+- **Estado:** Aceptada (reemplaza a ADR-012; modificada por ADR-016: el servidor MCP sí recibe `GOOGLE_API_KEY`)
 - **Fecha:** 2026-12-01
 
 ## Contexto

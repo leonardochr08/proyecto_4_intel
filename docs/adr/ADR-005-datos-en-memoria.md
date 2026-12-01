@@ -1,6 +1,6 @@
 # ADR-005 — Datos y memoria en RAM (demo local)
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada (modificada por ADR-016: el índice del historial vive en el servidor MCP)
 - **Fecha:** 2026-12-01
 
 ## Contexto

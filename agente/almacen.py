@@ -37,6 +37,19 @@ class Almacen:
         self.pacientes: dict[str, dict] = {p["id"]: dict(p) for p in datos["pacientes"]}
         self.notas: dict[str, dict] = {n["id"]: dict(n) for n in datos["notas"]}
 
+    def cargar_nota_extra(self, ruta: Path) -> dict:
+        """Agrega una nota tal cual desde un JSON con clave "nota".
+
+        Solo para pruebas: así se carga `datos/nota_envenenada.json` en el caso
+        adversario de inyección indirecta, sin tocar la semilla normal.
+        """
+        nota = dict(json.loads(Path(ruta).read_text(encoding="utf-8"))["nota"])
+        self.obtener_paciente(nota["paciente_id"])
+        if nota["id"] in self.notas:
+            raise ErrorAlmacen(f"Ya existe la nota {nota['id']}.")
+        self.notas[nota["id"]] = nota
+        return dict(nota)
+
     def instantanea(self) -> dict:
         """Copia del estado actual (útil para comparar antes y después)."""
         return copy.deepcopy({"pacientes": self.pacientes, "notas": self.notas})
@@ -64,6 +77,11 @@ class Almacen:
             (dict(n) for n in self.notas.values() if n["paciente_id"] == paciente_id),
             key=lambda n: n["fecha"],
         )
+
+    def obtener_nota(self, nota_id: str) -> dict:
+        if nota_id not in self.notas:
+            raise ErrorAlmacen(f"No existe la nota {nota_id}.")
+        return dict(self.notas[nota_id])
 
     def correos_registrados(self) -> set[str]:
         return {p["correo"].lower() for p in self.pacientes.values()}
