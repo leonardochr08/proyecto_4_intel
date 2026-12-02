@@ -11,7 +11,7 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
 - [x] Servidor MCP propio (pacientes e historial con embeddings; probado sin llave)
 - [x] Grafo con aprobación (LangGraph), probado con modelo guionado y con Gemini
 - [x] Google Calendar y Gmail (probados con servicios falsos y con la cuenta de prueba real)
-- [ ] Nueve casos con trazas de LangSmith
+- [x] Nueve casos con trazas de LangSmith (9/9; F3 falló y se corrigió: ver `evidencia/casos/README.md`)
 - [ ] Matriz de riesgos y reporte
 
 ## Cómo correrlo en local
@@ -71,14 +71,22 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
    ```
    Modelo por defecto: `gemini-3.5-flash-lite` (se cambia con `GEMINI_MODEL`). El nivel gratuito limita las solicitudes diarias por modelo; cada solicitud del agente usa entre 2 y 4.
 
+8. **Los nueve casos** (ADR-019), con Gemini, Calendar real y trazas en LangSmith:
+   ```bash
+   direnv exec . ~/environments/.proyecto4Env/bin/python -m casos.correr --etiqueta mi-corrida
+   direnv exec . ~/environments/.proyecto4Env/bin/python -m casos.correr --solo F3,A1
+   ```
+   La evidencia queda en `evidencia/casos/`. Usa unas 40 solicitudes de Gemini por corrida completa.
+
 ## Estructura
 ```
 agente/        almacén, índice del historial, política, grafo, sesión, Calendar/Gmail (google_servicios.py) y OAuth (google_auth.py)
 datos/         semilla sintética y una nota envenenada solo para pruebas
 mcp_server/    servidor MCP propio (FastMCP, stdio)
-pruebas/       pruebas de política, almacén, historial, servidor MCP, grafo y Google (con servicios falsos)
+pruebas/       pruebas de política, almacén, historial, servidor MCP, grafo, Google (falsos) y ejecutor de casos
+casos/         definición y ejecutor de los nueve casos
 cuadernos/     demo en JupyterLab (pendiente)
-evidencia/     trazas y salidas antes/después (revisar que no tengan llaves)
+evidencia/     resultados de los casos con enlaces a trazas, antes y después (revisados: sin llaves)
 docs/          PRD y ADRs
 ```
 

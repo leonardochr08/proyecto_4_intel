@@ -20,5 +20,6 @@
 | 016 | Búsqueda en el historial con embeddings dentro del servidor MCP | Aceptada (modifica 005 y 013) |
 | 017 | Estructura del grafo con aprobación | Aceptada |
 | 018 | Herramientas de Google Calendar y Gmail | Aceptada |
+| 019 | Nueve casos de prueba con verificación automática | Aceptada |
 
 Formato: Estado, Contexto, Decisión, Consecuencias. Si una decisión cambia, se agrega un ADR nuevo o se marca como reemplazada; no se borra el historial.

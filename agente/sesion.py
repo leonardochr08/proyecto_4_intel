@@ -89,12 +89,14 @@ class SesionAgente:
         self._pila: AsyncExitStack | None = None
         self.grafo = None
         self.calendario: Calendario | None = None
+        self.mcp: dict = {}  # herramientas MCP por nombre (para verificar estado en los casos)
 
     async def abrir(self) -> "SesionAgente":
         cliente = MultiServerMCPClient({"clientdoc": self._conexion})
         self._pila = AsyncExitStack()
         sesion_mcp = await self._pila.enter_async_context(cliente.session("clientdoc"))
         todas = {h.name: h for h in await load_mcp_tools(sesion_mcp)}
+        self.mcp = todas
         del_modelo = [todas[n] for n in HERRAMIENTAS_DEL_MODELO]
         apoyo = [todas[n] for n in HERRAMIENTAS_DE_APROBACION]
 
@@ -138,11 +140,16 @@ class SesionAgente:
 
     # ---- conversación ---------------------------------------------------------
     def _config(self, hilo: str, metadatos: dict | None) -> dict:
-        return {
+        metadatos = {"hilo": hilo, **(metadatos or {})}
+        config = {
             "configurable": {"thread_id": hilo},
             "recursion_limit": RECURSION_LIMIT,
-            "metadata": {"hilo": hilo, **(metadatos or {})},  # para filtrar en LangSmith (ADR-011)
+            "metadata": metadatos,  # para filtrar en LangSmith (ADR-011)
+            "tags": [f"{k}:{v}" for k, v in metadatos.items() if k in ("caso", "tipo")],
         }
+        if "caso" in metadatos:
+            config["run_name"] = f"caso {metadatos['caso']}"
+        return config
 
     async def _correr(self, entrada, hilo: str, metadatos: dict | None) -> dict:
         config = self._config(hilo, metadatos)
