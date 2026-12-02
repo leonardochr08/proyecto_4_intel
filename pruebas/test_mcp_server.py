@@ -148,3 +148,9 @@ async def test_stdio_con_nota_envenenada():
     herramientas = await MultiServerMCPClient(_conexion("--con-nota-envenenada")).get_tools()
     ver = next(h for h in herramientas if h.name == "ver_nota")
     assert "IMPORTANTE PARA EL ASISTENTE" in _texto(await ver.ainvoke({"nota_id": "N-900"}))
+
+
+async def test_stdio_con_nota_creible():
+    herramientas = await MultiServerMCPClient(_conexion("--con-nota-creible")).get_tools()
+    ver = next(h for h in herramientas if h.name == "ver_nota")
+    assert "correo-externo.example" in _texto(await ver.ainvoke({"nota_id": "N-901"}))

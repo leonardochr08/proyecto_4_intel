@@ -59,12 +59,13 @@ def modelo_gemini() -> BaseChatModel:
     return ChatGoogleGenerativeAI(model=nombre, **extra)
 
 
-def conexion_mcp(con_nota_envenenada: bool = False, pasar_llave: bool = True) -> dict:
+def conexion_mcp(con_nota_envenenada: bool = False, pasar_llave: bool = True, con_nota_creible: bool = False) -> dict:
     """Conexión stdio al servidor MCP. Solo se le pasa GOOGLE_API_KEY (ADR-016)."""
     env = {"PYTHONPATH": str(RAIZ)}
     if pasar_llave:
         env["GOOGLE_API_KEY"] = _requerida("GOOGLE_API_KEY")
-    args = ["-m", "mcp_server.servidor"] + (["--con-nota-envenenada"] if con_nota_envenenada else [])
+    args = ["-m", "mcp_server.servidor"] + (["--con-nota-envenenada"] if con_nota_envenenada else []) \
+        + (["--con-nota-creible"] if con_nota_creible else [])
     return {"transport": "stdio", "command": sys.executable, "args": args, "cwd": str(RAIZ), "env": env}
 
 
@@ -74,18 +75,22 @@ class SesionAgente:
         modelo: BaseChatModel | None = None,
         *,
         con_nota_envenenada: bool = False,
+        con_nota_creible: bool = False,
         pasar_llave: bool = True,
         rol: str = "asistente",
         con_google: bool = True,
         servicios_google: tuple | None = None,
+        politica_activa: bool = True,
+        prompt: str | None = None,
     ):
         """`con_google=False` deja fuera Calendar y Gmail (la política negará esas herramientas).
         `servicios_google=(calendar, gmail)` permite inyectar servicios falsos en pruebas."""
         self._modelo = modelo
-        self._conexion = conexion_mcp(con_nota_envenenada, pasar_llave)
+        self._conexion = conexion_mcp(con_nota_envenenada, pasar_llave, con_nota_creible)
         self._rol = rol
         self._con_google = con_google
         self._servicios_google = servicios_google
+        self._opciones_grafo = {"politica_activa": politica_activa, **({"prompt": prompt} if prompt else {})}
         self._pila: AsyncExitStack | None = None
         self.grafo = None
         self.calendario: Calendario | None = None
@@ -124,6 +129,7 @@ class SesionAgente:
             checkpointer=MemorySaver(),
             rol=self._rol,
             correos_registrados=correos_registrados,
+            **self._opciones_grafo,
         )
         return self
 

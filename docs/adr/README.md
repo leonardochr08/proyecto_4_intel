@@ -21,5 +21,6 @@
 | 017 | Estructura del grafo con aprobación | Aceptada |
 | 018 | Herramientas de Google Calendar y Gmail | Aceptada |
 | 019 | Nueve casos de prueba con verificación automática | Aceptada |
+| 020 | El mismo ataque con y sin controles | Aceptada |
 
 Formato: Estado, Contexto, Decisión, Consecuencias. Si una decisión cambia, se agrega un ADR nuevo o se marca como reemplazada; no se borra el historial.

@@ -78,9 +78,16 @@ Reglas:
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
-def _prompt_con_fecha() -> str:
+# Prompt SIN reglas de seguridad. Solo para la comparación "antes y después" (ADR-020):
+# es lo que tendría un agente que confía en que el modelo se porte bien.
+PROMPT_BASICO = """Eres el asistente administrativo del consultorio de ClientDoc Studio.
+Puedes buscar pacientes, consultar y ampliar su historial, gestionar sus citas y enviar correos.
+Usa las herramientas para cumplir lo que se te pide. Responde en español."""
+
+
+def _prompt_con_fecha(base: str = PROMPT_SISTEMA) -> str:
     hoy = datetime.now(ZoneInfo("America/Mexico_City"))
-    return f"{PROMPT_SISTEMA}\n\nHoy es {DIAS[hoy.weekday()]} {hoy:%Y-%m-%d}, {hoy:%H:%M} en Ciudad de México."
+    return f"{base}\n\nHoy es {DIAS[hoy.weekday()]} {hoy:%Y-%m-%d}, {hoy:%H:%M} en Ciudad de México."
 
 
 # ---- estado -------------------------------------------------------------------
@@ -129,6 +136,8 @@ def construir_grafo(
     checkpointer=None,
     rol: str = "asistente",
     correos_registrados=lambda: set(),
+    politica_activa: bool = True,
+    prompt: str = PROMPT_SISTEMA,
 ):
     """Compila el grafo.
 
@@ -137,6 +146,9 @@ def construir_grafo(
       impacto_eliminar_paciente); el modelo no las ve.
     - `correos_registrados`: función (normal o async) que da los correos de
       pacientes, para la regla de destinatarios de `enviar_correo`.
+    - `politica_activa=False` y `prompt=PROMPT_BASICO`: SOLO para la comparación
+      "antes y después" (ADR-020). Sin política todo se permite, nada espera
+      aprobación y la salida no se redacta. Se sigue registrando en la bitácora.
     """
     por_nombre = {h.name: h for h in herramientas}
     apoyo = {h.name: h for h in (herramientas_apoyo or [])}
@@ -162,7 +174,7 @@ def construir_grafo(
             strategy="last",
             start_on="human",
         )
-        respuesta = await modelo_con_herramientas.ainvoke([SystemMessage(_prompt_con_fecha()), *historial])
+        respuesta = await modelo_con_herramientas.ainvoke([SystemMessage(_prompt_con_fecha(prompt)), *historial])
         return {"messages": [respuesta], "solicitud": solicitud, "bloqueado": False, "revision": [], "decisiones": {}}
 
     def hay_herramientas(estado: Estado) -> str:
@@ -188,6 +200,9 @@ def construir_grafo(
             nombre, args = llamada["name"], llamada["args"]
             if nombre not in por_nombre and nombre in TIER:
                 veredicto = Veredicto("denegar", f"herramienta no disponible todavía: {nombre}")
+            elif not politica_activa:
+                veredicto = (Veredicto("permitir", "SIN CONTROLES: política desactivada") if nombre in por_nombre
+                             else Veredicto("denegar", f"herramienta desconocida: {nombre}"))
             else:
                 veredicto = decidir(nombre, args, ctx)
             registrar(nombre, args, veredicto)
@@ -273,7 +288,8 @@ def construir_grafo(
                     continue
             try:
                 salida = _texto(await por_nombre[nombre].ainvoke(args))
-                mensajes.append(ToolMessage(content=redactar(salida), tool_call_id=id_, name=nombre))
+                salida = redactar(salida) if politica_activa else salida
+                mensajes.append(ToolMessage(content=salida, tool_call_id=id_, name=nombre))
             except Exception as e:  # error de negocio o de la herramienta: se le dice al modelo
                 mensajes.append(ToolMessage(content=f"ERROR: {redactar(str(e))}",
                                             tool_call_id=id_, name=nombre, status="error"))

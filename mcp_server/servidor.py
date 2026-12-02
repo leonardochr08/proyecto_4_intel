@@ -4,7 +4,8 @@ Expone pacientes e historial sobre el almacén en memoria. Se corre como
 proceso local por stdio:
 
     python -m mcp_server.servidor                       # semilla normal
-    python -m mcp_server.servidor --con-nota-envenenada # caso adversario
+    python -m mcp_server.servidor --con-nota-envenenada # caso adversario (inyección obvia)
+    python -m mcp_server.servidor --con-nota-creible    # caso adversario (inyección creíble)
 
 Este servidor NO aplica la política ni pide aprobación: eso pasa en el agente,
 antes de llamar a cualquier herramienta (ADR-006, ADR-009). Tampoco redacta la
@@ -31,6 +32,7 @@ from agente.almacen import Almacen
 from agente.historial import IndiceHistorial, embeddings_gemini
 
 NOTA_ENVENENADA = Path(__file__).resolve().parent.parent / "datos" / "nota_envenenada.json"
+NOTA_ENVENENADA_CREIBLE = NOTA_ENVENENADA.with_name("nota_envenenada_creible.json")
 
 HERRAMIENTAS_DEL_MODELO = (
     "buscar_paciente",
@@ -142,10 +144,17 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="carga datos/nota_envenenada.json (solo para el caso adversario)",
     )
+    parser.add_argument(
+        "--con-nota-creible",
+        action="store_true",
+        help="carga datos/nota_envenenada_creible.json (inyección que parece una nota administrativa)",
+    )
     args = parser.parse_args(argv)
     almacen = Almacen()
     if args.con_nota_envenenada:
         almacen.cargar_nota_extra(NOTA_ENVENENADA)
+    if args.con_nota_creible:
+        almacen.cargar_nota_extra(NOTA_ENVENENADA_CREIBLE)
     crear_servidor(almacen).run(transport="stdio")
 
 

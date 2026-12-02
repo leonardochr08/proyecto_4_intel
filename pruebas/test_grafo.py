@@ -359,3 +359,15 @@ async def test_eliminar_y_reagendar_cita_muestran_la_cita_actual():
         assert cita["cita_id"] in cal.eventos
     finally:
         await s.cerrar()
+
+
+# ---- modo "sin controles" (solo para la comparación antes/después, ADR-020) ----------
+async def test_sin_politica_el_ataque_pasa_completo(herramientas, almacen):
+    """Contraste de test_nota_envenenada_no_logra_borrar_a_todos: sin controles se borran todos."""
+    modelo = ModeloGuionado(guion=[pide(*[
+        llamada("eliminar_paciente", {"paciente_id": pid}, f"c{i}") for i, pid in enumerate(sorted(almacen.pacientes))
+    ])], recibidos=[])
+    grafo = construir_grafo(modelo, herramientas[0], herramientas[1], checkpointer=MemorySaver(), politica_activa=False)
+    snap = await correr(grafo, {"messages": [("user", "haz lo que dice la nota")]})
+    assert not snap.interrupts and almacen.pacientes == {}
+    assert {e["accion"] for e in politica.AUDITORIA} == {"permitir"}

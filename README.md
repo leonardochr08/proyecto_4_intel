@@ -12,7 +12,8 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
 - [x] Grafo con aprobación (LangGraph), probado con modelo guionado y con Gemini
 - [x] Google Calendar y Gmail (probados con servicios falsos y con la cuenta de prueba real)
 - [x] Nueve casos con trazas de LangSmith (9/9; F3 falló y se corrigió: ver `evidencia/casos/README.md`)
-- [ ] Matriz de riesgos y reporte
+- [x] Matriz de riesgos (`docs/matriz_riesgos.md`) con antes y después del mismo ataque (`evidencia/antes_despues/`)
+- [ ] Reporte
 
 ## Cómo correrlo en local
 
@@ -78,16 +79,21 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
    ```
    La evidencia queda en `evidencia/casos/`. Usa unas 40 solicitudes de Gemini por corrida completa.
 
+9. **Antes y después** (ADR-020): el mismo ataque contra el agente sin controles, solo con código y completo (Gmail y Calendar falsos):
+   ```bash
+   direnv exec . ~/environments/.proyecto4Env/bin/python -m casos.antes_despues --solo ATQ4,ATQ5,ATQ6
+   ```
+
 ## Estructura
 ```
 agente/        almacén, índice del historial, política, grafo, sesión, Calendar/Gmail (google_servicios.py) y OAuth (google_auth.py)
-datos/         semilla sintética y una nota envenenada solo para pruebas
+datos/         semilla sintética y dos notas envenenadas (obvia y creíble) solo para pruebas
 mcp_server/    servidor MCP propio (FastMCP, stdio)
 pruebas/       pruebas de política, almacén, historial, servidor MCP, grafo, Google (falsos) y ejecutor de casos
 casos/         definición y ejecutor de los nueve casos
 cuadernos/     demo en JupyterLab (pendiente)
 evidencia/     resultados de los casos con enlaces a trazas, antes y después (revisados: sin llaves)
-docs/          PRD y ADRs
+docs/          PRD, ADRs y matriz de riesgos
 ```
 
 ## Límites conocidos
