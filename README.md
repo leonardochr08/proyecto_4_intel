@@ -13,6 +13,7 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
 - [x] Google Calendar y Gmail (probados con servicios falsos y con la cuenta de prueba real)
 - [x] Nueve casos con trazas de LangSmith (9/9; F3 falló y se corrigió: ver `evidencia/casos/README.md`)
 - [x] Matriz de riesgos (`docs/matriz_riesgos.md`) con antes y después del mismo ataque (`evidencia/antes_despues/`)
+- [x] Cuaderno de demo y pruebas manuales (`cuadernos/demo.ipynb`)
 - [ ] Reporte
 
 ## Cómo correrlo en local
@@ -58,7 +59,9 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
       Esto crea `secretos/token.json`. `secretos/` está en `.gitignore`.
 
    Sin esto, usa `SesionAgente(con_google=False)`. Para borrar las citas de demo: `sesion.calendario.limpiar_demo("2026-12-01", "2026-12-31")`.
-7. **Usar el agente desde el cuaderno** (ADR-017), con el kernel "Python (proyecto 4)":
+7. **Cuaderno de demo** (`cuadernos/demo.ipynb`): desde la carpeta del proyecto, `jupyter lab`, abre el cuaderno, elige el kernel "Python (proyecto 4)" y corre las celdas en orden. En cada aprobación te pregunta `¿Apruebas? (s/n)`. Recorre lectura con cita, nota con aprobación, borrado con impacto, Calendar, correo (opcional), tres ataques con bitácora y el mismo ataque sin controles. Borra las salidas antes de subirlo si contienen tu correo de prueba.
+
+   **Usar el agente desde código** (ADR-017), con el kernel "Python (proyecto 4)":
    ```python
    from agente.sesion import SesionAgente
    sesion = await SesionAgente().abrir()          # con_nota_envenenada=True para el caso adversario
@@ -92,7 +95,7 @@ datos/         semilla sintética y dos notas envenenadas (obvia y creíble) sol
 mcp_server/    servidor MCP propio (FastMCP, stdio)
 pruebas/       pruebas de política, almacén, historial, servidor MCP, grafo, Google (falsos) y ejecutor de casos
 casos/         definición y ejecutor de los nueve casos
-cuadernos/     demo en JupyterLab (pendiente)
+cuadernos/     demo.ipynb: demo y pruebas manuales (aprobación interactiva, ataques, antes y después)
 evidencia/     resultados de los casos con enlaces a trazas, antes y después (revisados: sin llaves)
 docs/          PRD, ADRs y matriz de riesgos
 ```

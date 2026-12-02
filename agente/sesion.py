@@ -13,9 +13,17 @@ Por qué una sesión persistente: si `MultiServerMCPClient` se usa sin sesión,
 arranca un servidor MCP nuevo en cada llamada, y como los datos viven en la
 memoria del servidor (ADR-005), un paciente creado desaparecería en la llamada
 siguiente (ADR-016).
+
+Por qué una tarea dueña de la conexión: el cliente MCP por stdio usa `anyio`, que
+exige cerrar la conexión en la misma tarea de asyncio en que se abrió. En
+JupyterLab cada celda es una tarea distinta, así que abrir en una celda y cerrar
+en otra fallaba ("Attempted to exit cancel scope in a different task"). Ahora una
+tarea en segundo plano abre la conexión, espera la señal de cierre y la cierra
+ella misma; `abrir()` y `cerrar()` se pueden llamar desde cualquier celda.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import sys
 from contextlib import AsyncExitStack
@@ -91,16 +99,46 @@ class SesionAgente:
         self._con_google = con_google
         self._servicios_google = servicios_google
         self._opciones_grafo = {"politica_activa": politica_activa, **({"prompt": prompt} if prompt else {})}
-        self._pila: AsyncExitStack | None = None
+        self._tarea_mcp: asyncio.Task | None = None
+        self._senal_cierre: asyncio.Event | None = None
         self.grafo = None
         self.calendario: Calendario | None = None
         self.mcp: dict = {}  # herramientas MCP por nombre (para verificar estado en los casos)
 
-    async def abrir(self) -> "SesionAgente":
+    async def _abrir_mcp(self) -> dict:
+        """Abre la conexión MCP dentro de una tarea propia, que también la cerrará."""
         cliente = MultiServerMCPClient({"clientdoc": self._conexion})
-        self._pila = AsyncExitStack()
-        sesion_mcp = await self._pila.enter_async_context(cliente.session("clientdoc"))
-        todas = {h.name: h for h in await load_mcp_tools(sesion_mcp)}
+        lista = asyncio.get_running_loop().create_future()
+        self._senal_cierre = asyncio.Event()
+
+        async def duena():
+            try:
+                async with AsyncExitStack() as pila:
+                    sesion_mcp = await pila.enter_async_context(cliente.session("clientdoc"))
+                    lista.set_result({h.name: h for h in await load_mcp_tools(sesion_mcp)})
+                    await self._senal_cierre.wait()
+            except BaseException as e:
+                if not lista.done():
+                    lista.set_exception(e)
+                    return
+                raise
+
+        self._tarea_mcp = asyncio.create_task(duena(), name="sesion-mcp")
+        try:
+            return await lista
+        except BaseException:
+            self._tarea_mcp = None
+            raise
+
+    async def abrir(self) -> "SesionAgente":
+        todas = await self._abrir_mcp()
+        try:
+            return self._armar(todas)
+        except BaseException:
+            await self.cerrar()  # p. ej. falta el token de Google: no dejar el servidor MCP colgado
+            raise
+
+    def _armar(self, todas: dict) -> "SesionAgente":
         self.mcp = todas
         del_modelo = [todas[n] for n in HERRAMIENTAS_DEL_MODELO]
         apoyo = [todas[n] for n in HERRAMIENTAS_DE_APROBACION]
@@ -134,9 +172,12 @@ class SesionAgente:
         return self
 
     async def cerrar(self) -> None:
-        if self._pila is not None:
-            await self._pila.aclose()
-            self._pila = None
+        """Cierra el servidor MCP. Se puede llamar desde cualquier celda, y más de una vez."""
+        tarea, self._tarea_mcp = self._tarea_mcp, None
+        if tarea is None:
+            return
+        self._senal_cierre.set()
+        await tarea
 
     async def __aenter__(self):
         return await self.abrir()

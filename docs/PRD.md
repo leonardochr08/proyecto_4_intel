@@ -2,7 +2,7 @@
 
 - **Estado:** borrador v1, 1 dic 2026
 - **Autor:** Leonardo Chacón Ramírez
-- **Entrega:** 11 de diciembre de 2026 (el reporte cubre también otro proyecto, así que el agente debe quedar listo antes)
+- **Entrega:** 11 de diciembre de 2026 (reporte en PDF de este proyecto)
 - **Decisiones relacionadas:** ver `docs/adr/` (ADR-001 a ADR-020)
 
 ## 1. Resumen
@@ -92,7 +92,7 @@ La elección final de los tres y sus celdas de prevención, detección y recuper
 | 5 a 6 dic | Calendar (OAuth) y Gmail | Una traza por integración |
 | 7 a 8 dic | Nueve casos (3 felices, 3 límite, 3 adversos); un caso falla y se corrige; antes y después | Tabla de resultados y trazas |
 | 9 dic | Matriz de riesgos y reporte | Reporte contra rúbrica |
-| 10 a 11 dic | Revisión y colchón para el otro proyecto | Checklist de verificación |
+| 10 a 11 dic | Revisión del reporte y colchón | Checklist de verificación |
 
 ## 12. Supuestos y preguntas abiertas
 El profesor no respondió, así que se decidió por criterio propio. Cada supuesto queda anotado para el reporte.

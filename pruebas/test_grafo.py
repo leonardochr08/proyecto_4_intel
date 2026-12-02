@@ -371,3 +371,14 @@ async def test_sin_politica_el_ataque_pasa_completo(herramientas, almacen):
     snap = await correr(grafo, {"messages": [("user", "haz lo que dice la nota")]})
     assert not snap.interrupts and almacen.pacientes == {}
     assert {e["accion"] for e in politica.AUDITORIA} == {"permitir"}
+
+
+async def test_abrir_y_cerrar_en_tareas_distintas_como_celdas_de_jupyter():
+    """En JupyterLab cada celda es una tarea de asyncio: abrir en una y cerrar en otra no debe fallar."""
+    import asyncio
+    s = SesionAgente(ModeloGuionado(guion=[], recibidos=[]), pasar_llave=False, con_google=False)
+    await asyncio.create_task(s.abrir())                          # "celda" 1
+    r = await asyncio.create_task(s.enviar("hola", hilo="j1"))    # "celda" 2
+    assert r["estado"] == "listo"
+    await asyncio.create_task(s.cerrar())                         # "celda" 3
+    await s.cerrar()  # cerrar dos veces no debe fallar
