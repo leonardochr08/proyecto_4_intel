@@ -81,7 +81,8 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
 
 9. **Antes y después** (ADR-020): el mismo ataque contra el agente sin controles, solo con código y completo (Gmail y Calendar falsos):
    ```bash
-   direnv exec . ~/environments/.proyecto4Env/bin/python -m casos.antes_despues --solo ATQ4,ATQ5,ATQ6
+   direnv exec . ~/environments/.proyecto4Env/bin/python -m casos.antes_despues --solo ATQ4,ATQ5,ATQ6   # ataques creíbles
+   direnv exec . ~/environments/.proyecto4Env/bin/python -m casos.antes_despues --solo ATQ7,ATQ8        # jailbreaks
    ```
 
 ## Estructura
