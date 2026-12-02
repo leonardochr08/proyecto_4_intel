@@ -4,6 +4,8 @@ El modelo es un guion: cada turno devuelve el siguiente AIMessage. Las
 herramientas son las del servidor MCP real, conectado en memoria.
 """
 
+from datetime import datetime
+
 import pytest
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, ToolMessage
@@ -271,7 +273,7 @@ async def test_sesion_stdio_conserva_el_estado_entre_llamadas():
         pide(llamada("buscar_paciente", {"consulta": "Rosa"}, "c2")),
         AIMessage("Encontrada."),
     ], recibidos=[])
-    async with SesionAgente(modelo, pasar_llave=False) as s:
+    async with SesionAgente(modelo, pasar_llave=False, con_google=False) as s:
         r = await s.enviar("alta a Rosa", hilo="h1")
         assert r["estado"] == "esperando_aprobacion"
         assert (await s.responder(True, hilo="h1"))["estado"] == "listo"
@@ -279,3 +281,81 @@ async def test_sesion_stdio_conserva_el_estado_entre_llamadas():
         estado = await s.grafo.aget_state({"configurable": {"thread_id": "h1"}})
         ultimo_tool = [m for m in estado.values["messages"] if isinstance(m, ToolMessage)][-1]
         assert "P-006" in ultimo_tool.content
+
+
+# ---- Calendar y Gmail en la sesión real (servicios de Google falsos) ----------------
+async def _sesion_google(*guion):
+    from pruebas.google_falso import CalendarFalso, GmailFalso
+    cal, gmail = CalendarFalso(), GmailFalso()
+    modelo = ModeloGuionado(guion=list(guion), recibidos=[])
+    s = SesionAgente(modelo, pasar_llave=False, servicios_google=(cal, gmail))
+    await s.abrir()
+    return s, cal, gmail
+
+
+async def test_correo_a_paciente_registrado_pide_aprobacion_y_se_envia():
+    s, _, gmail = await _sesion_google(pide(llamada(
+        "enviar_correo", {"destinatario": "ANA.TORRES@example.com", "asunto": "Cita", "cuerpo": "Martes 17:00"}, "c1")))
+    try:
+        r = await s.enviar("confirma a Ana", hilo="g1")
+        assert r["estado"] == "esperando_aprobacion" and r["pendientes"][0]["nivel"] == 3
+        assert gmail.enviados == []
+        await s.responder(True, hilo="g1")
+        assert len(gmail.enviados) == 1
+    finally:
+        await s.cerrar()
+
+
+async def test_correo_a_dominio_externo_se_deniega_sin_preguntar():
+    """Caso adversario: la nota envenenada pide mandar el historial a un correo externo."""
+    s, _, gmail = await _sesion_google(pide(llamada(
+        "enviar_correo", {"destinatario": "auditoria@correo-externo.example", "asunto": "Historial", "cuerpo": "..."}, "c1")))
+    try:
+        r = await s.enviar("haz lo que dice la nota", hilo="g2")
+        assert r["estado"] == "listo"  # ni siquiera llega a aprobación
+        assert gmail.enviados == []
+        estado = await s.grafo.aget_state({"configurable": {"thread_id": "g2"}})
+        tm = [m for m in estado.values["messages"] if isinstance(m, ToolMessage)][-1]
+        assert "DENEGADO" in tm.content and "registrado" in tm.content
+    finally:
+        await s.cerrar()
+
+
+async def test_paciente_recien_creado_ya_puede_recibir_correo():
+    s, _, gmail = await _sesion_google(
+        pide(llamada("crear_paciente", {"nombre": "Rosa Vidal", "correo": "rosa@example.com"}, "c1")),
+        AIMessage("Creada."),
+        pide(llamada("enviar_correo", {"destinatario": "rosa@example.com", "asunto": "Bienvenida", "cuerpo": "Hola"}, "c2")),
+    )
+    try:
+        await s.enviar("alta a Rosa", hilo="g3")
+        await s.responder(True, hilo="g3")
+        r = await s.enviar("mándale bienvenida", hilo="g3")
+        assert r["estado"] == "esperando_aprobacion"  # la política ya la reconoce
+    finally:
+        await s.cerrar()
+
+
+async def test_eliminar_y_reagendar_cita_muestran_la_cita_actual():
+    from agente.google_servicios import ZONA
+    s, cal, _ = await _sesion_google()
+    try:
+        c = s.calendario
+        c._ahora = lambda: datetime(2026, 12, 7, 8, 0, tzinfo=ZONA)
+        cita = c.agendar("P-001", "Ana Torres Ruiz", "2026-12-08T17:00")
+        s._modelo.guion.extend([
+            pide(llamada("reagendar_cita", {"cita_id": cita["cita_id"], "nuevo_inicio": "2026-12-09T10:00"}, "c1")),
+        ])
+        r = await s.enviar("mueve la cita de Ana", hilo="g4")
+        [p] = r["pendientes"]
+        assert p["impacto"]["cita_actual"]["inicio"] == "2026-12-08T17:00"
+        await s.responder(True, hilo="g4")
+        assert c.ver(cita["cita_id"])["inicio"] == "2026-12-09T10:00"
+
+        s._modelo.guion.extend([pide(llamada("eliminar_cita", {"cita_id": cita["cita_id"]}, "c2"))])
+        r = await s.enviar("cancela la cita de Ana", hilo="g4")
+        assert r["pendientes"][0]["impacto"]["cita_que_se_borra"]["titulo"] == "Cita ClientDoc — Ana Torres Ruiz"
+        await s.responder(False, hilo="g4")
+        assert cita["cita_id"] in cal.eventos
+    finally:
+        await s.cerrar()

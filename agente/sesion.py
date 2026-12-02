@@ -29,6 +29,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.errors import GraphRecursionError
 from langgraph.types import Command
 
+from agente.google_servicios import Calendario, Correo, herramientas_google
 from agente.grafo import construir_grafo
 from mcp_server.servidor import HERRAMIENTAS_DE_APROBACION, HERRAMIENTAS_DEL_MODELO
 
@@ -75,24 +76,52 @@ class SesionAgente:
         con_nota_envenenada: bool = False,
         pasar_llave: bool = True,
         rol: str = "asistente",
+        con_google: bool = True,
+        servicios_google: tuple | None = None,
     ):
+        """`con_google=False` deja fuera Calendar y Gmail (la política negará esas herramientas).
+        `servicios_google=(calendar, gmail)` permite inyectar servicios falsos en pruebas."""
         self._modelo = modelo
         self._conexion = conexion_mcp(con_nota_envenenada, pasar_llave)
         self._rol = rol
+        self._con_google = con_google
+        self._servicios_google = servicios_google
         self._pila: AsyncExitStack | None = None
         self.grafo = None
+        self.calendario: Calendario | None = None
 
     async def abrir(self) -> "SesionAgente":
         cliente = MultiServerMCPClient({"clientdoc": self._conexion})
         self._pila = AsyncExitStack()
         sesion_mcp = await self._pila.enter_async_context(cliente.session("clientdoc"))
         todas = {h.name: h for h in await load_mcp_tools(sesion_mcp)}
+        del_modelo = [todas[n] for n in HERRAMIENTAS_DEL_MODELO]
+        apoyo = [todas[n] for n in HERRAMIENTAS_DE_APROBACION]
+
+        if self._con_google:
+            if self._servicios_google is None:
+                from agente.google_auth import servicios
+                self._servicios_google = servicios()  # falla claro si no hay token (ADR-018)
+            calendar, gmail = self._servicios_google
+            self.calendario = Calendario(calendar, os.environ.get("CALENDAR_ID", "primary"))
+            g_modelo, g_apoyo = herramientas_google(self.calendario, Correo(gmail) if gmail else None)
+            del_modelo += g_modelo
+            apoyo += g_apoyo
+
+        async def correos_registrados() -> set[str]:
+            # Una lista llega por MCP como un bloque de texto por elemento; se usa la
+            # versión estructurada (artifact) para no depender del formato del texto.
+            llamada = {"name": "correos_registrados", "args": {}, "id": "politica", "type": "tool_call"}
+            mensaje = await todas["correos_registrados"].ainvoke(llamada)
+            return set(mensaje.artifact["structured_content"]["result"])
+
         self.grafo = construir_grafo(
             self._modelo or modelo_gemini(),
-            [todas[n] for n in HERRAMIENTAS_DEL_MODELO],
-            [todas[n] for n in HERRAMIENTAS_DE_APROBACION],
+            del_modelo,
+            apoyo,
             checkpointer=MemorySaver(),
             rol=self._rol,
+            correos_registrados=correos_registrados,
         )
         return self
 

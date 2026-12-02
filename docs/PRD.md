@@ -3,7 +3,7 @@
 - **Estado:** borrador v1, 1 dic 2026
 - **Autor:** Leonardo Chacón Ramírez
 - **Entrega:** 11 de diciembre de 2026 (el reporte cubre también otro proyecto, así que el agente debe quedar listo antes)
-- **Decisiones relacionadas:** ver `docs/adr/` (ADR-001 a ADR-017)
+- **Decisiones relacionadas:** ver `docs/adr/` (ADR-001 a ADR-018)
 
 ## 1. Resumen
 Un agente construido con LangChain y LangGraph que atiende solicitudes administrativas de un consultorio dentro de ClientDoc Studio: buscar y crear pacientes, consultar y ampliar su historial, y agendar, reagendar o eliminar citas. Es una **demo local con datos sintéticos**. Toda acción que cambie algo pasa antes por **aprobación humana**, que muestra exactamente lo que se va a hacer.

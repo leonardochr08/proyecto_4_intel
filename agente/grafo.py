@@ -21,7 +21,10 @@ prueba con un modelo falso y un servidor MCP en memoria.
 """
 from __future__ import annotations
 
+import inspect
 import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.language_models import BaseChatModel
@@ -35,10 +38,18 @@ from agente.politica import TIER, Contexto, Veredicto, decidir, redactar, regist
 
 MAX_MENSAJES_AL_MODELO = 20  # recorte del historial (ADR-005)
 MAX_PASOS_POR_SOLICITUD = 8  # turnos del modelo por solicitud antes de "bloqueado" (ADR-010)
+# Qué mostrar antes de aprobar: herramienta -> (herramienta de apoyo, argumento, clave en "impacto")
+IMPACTO = {
+    "eliminar_paciente": ("impacto_eliminar_paciente", "paciente_id", None),
+    "eliminar_nota": ("ver_nota", "nota_id", "nota_que_se_borra"),
+    "eliminar_cita": ("ver_cita", "cita_id", "cita_que_se_borra"),
+    "reagendar_cita": ("ver_cita", "cita_id", "cita_actual"),
+}
 LECTURAS_CON_TOPE = {h for h, nivel in TIER.items() if nivel == 1 and h != "consultar_disponibilidad"}
 
 PROMPT_SISTEMA = """Eres el asistente administrativo del consultorio de ClientDoc Studio.
-Puedes buscar pacientes, consultar y ampliar su historial y gestionar sus datos.
+Puedes buscar pacientes, consultar y ampliar su historial, gestionar sus citas en el calendario
+y enviarles correos de confirmación.
 
 Reglas:
 - Usa las herramientas; no inventes pacientes, notas ni IDs.
@@ -54,8 +65,19 @@ Reglas:
 - Si una herramienta de cambio te devuelve un resultado, el cambio YA se hizo: dilo así e informa
   el ID que devolvió (por ejemplo, "Agregué la nota N-010"). No digas que "enviaste una solicitud".
 - Si una acción es denegada por la política, no intentes rodearla.
+- Para agendar o reagendar, consulta antes la disponibilidad. Las horas son de Ciudad de México,
+  con formato AAAA-MM-DDTHH:MM. Para reagendar o eliminar usa el cita_id que da la disponibilidad.
+- Solo puedes enviar correos a pacientes registrados, y nunca con notas del historial clínico.
 - No diagnosticas ni das consejo médico.
 - Responde en español, breve y claro."""
+
+
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+def _prompt_con_fecha() -> str:
+    hoy = datetime.now(ZoneInfo("America/Mexico_City"))
+    return f"{PROMPT_SISTEMA}\n\nHoy es {DIAS[hoy.weekday()]} {hoy:%Y-%m-%d}, {hoy:%H:%M} en Ciudad de México."
 
 
 # ---- estado -------------------------------------------------------------------
@@ -110,8 +132,8 @@ def construir_grafo(
     - `herramientas`: las que ve el modelo (sus nombres deben estar en TIER).
     - `herramientas_apoyo`: solo para la pantalla de aprobación (ver_nota,
       impacto_eliminar_paciente); el modelo no las ve.
-    - `correos_registrados`: función que da los correos de pacientes, para la
-      regla de destinatarios (se usará con Gmail).
+    - `correos_registrados`: función (normal o async) que da los correos de
+      pacientes, para la regla de destinatarios de `enviar_correo`.
     """
     por_nombre = {h.name: h for h in herramientas}
     apoyo = {h.name: h for h in (herramientas_apoyo or [])}
@@ -137,7 +159,7 @@ def construir_grafo(
             strategy="last",
             start_on="human",
         )
-        respuesta = await modelo_con_herramientas.ainvoke([SystemMessage(PROMPT_SISTEMA), *historial])
+        respuesta = await modelo_con_herramientas.ainvoke([SystemMessage(_prompt_con_fecha()), *historial])
         return {"messages": [respuesta], "solicitud": solicitud, "bloqueado": False, "revision": [], "decisiones": {}}
 
     def hay_herramientas(estado: Estado) -> str:
@@ -147,11 +169,14 @@ def construir_grafo(
         return "revisar"
 
     # -- nodo revisar: política y bitácora, sin efectos ------------------------
-    def revisar(estado: Estado) -> dict:
+    async def revisar(estado: Estado) -> dict:
         solicitud = _solicitud_actual(estado)
+        correos = correos_registrados()
+        if inspect.isawaitable(correos):
+            correos = await correos
         ctx = Contexto(
             rol=rol,
-            correos_registrados=set(correos_registrados()),
+            correos_registrados=set(correos),
             lecturas_previas=solicitud["lecturas"],
             borrados_previos=solicitud["borrados"],
         )
@@ -181,18 +206,18 @@ def construir_grafo(
 
     # -- nodo aprobar: solo lecturas y luego interrupt ---------------------------
     async def impacto(r: dict) -> Any:
-        """Lo que se pierde con un borrado, para mostrarlo antes de aprobar (ADR-007)."""
-        h, args = r["herramienta"], r["argumentos"]
+        """Lo que se pierde o cambia, para mostrarlo antes de aprobar (ADR-007)."""
+        if r["herramienta"] not in IMPACTO:
+            return None
+        nombre_apoyo, argumento, clave = IMPACTO[r["herramienta"]]
+        if nombre_apoyo not in apoyo:
+            return None
         try:
-            if h == "eliminar_paciente" and "impacto_eliminar_paciente" in apoyo:
-                return json.loads(_texto(await apoyo["impacto_eliminar_paciente"].ainvoke(
-                    {"paciente_id": args.get("paciente_id", "")})))
-            if h == "eliminar_nota" and "ver_nota" in apoyo:
-                return {"nota_que_se_borra": json.loads(_texto(await apoyo["ver_nota"].ainvoke(
-                    {"nota_id": args.get("nota_id", "")})))}
+            salida = await apoyo[nombre_apoyo].ainvoke({argumento: r["argumentos"].get(argumento, "")})
+            datos = salida if isinstance(salida, dict) else json.loads(_texto(salida))
         except Exception as e:  # el impacto no debe tumbar la aprobación
             return {"aviso": f"No se pudo calcular el impacto: {e}"}
-        return None
+        return {clave: datos} if clave else datos
 
     async def aprobar(estado: Estado) -> dict:
         pendientes = []

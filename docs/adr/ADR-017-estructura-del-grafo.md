@@ -23,4 +23,4 @@ ADR-004 eligió LangGraph con `interrupt()` y advierte que, al reanudar, el nodo
 - El grafo no depende de Gemini ni de MCP. Se prueba con un modelo que sigue un guion y con el servidor MCP en memoria (`pruebas/test_grafo.py`).
 - La política y la aprobación no dependen de que el modelo obedezca: en las pruebas, el modelo "obedece" la nota envenenada y aun así solo un borrado llega a aprobación.
 - **Cuota:** el nivel gratuito de Gemini limita las solicitudes diarias por modelo (20 en `gemini-2.5-flash`; el de 3.5-flash-lite se ve en https://ai.dev/rate-limit). Cada solicitud del agente usa entre 2 y 4. Hay que planear las corridas de los nueve casos o usar un modelo o plan con más cuota.
-- Pendiente: herramientas de Calendar y Gmail, y la regla de destinatarios con los correos registrados (`correos_registrados`).
+- Calendar, Gmail y la regla de destinatarios se conectaron en ADR-018. `revisar` pasó a ser async para consultar los correos registrados en el MCP, e `IMPACTO` define qué se muestra antes de aprobar cada acción.

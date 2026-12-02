@@ -10,7 +10,7 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
 - [x] Política en código y bitácora (probadas sin modelo)
 - [x] Servidor MCP propio (pacientes e historial con embeddings; probado sin llave)
 - [x] Grafo con aprobación (LangGraph), probado con modelo guionado y con Gemini
-- [ ] Google Calendar y Gmail
+- [x] Google Calendar y Gmail (probados con servicios falsos y con la cuenta de prueba real)
 - [ ] Nueve casos con trazas de LangSmith
 - [ ] Matriz de riesgos y reporte
 
@@ -46,7 +46,18 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
    ```
    `buscar_en_historial` necesita `GOOGLE_API_KEY`. Por stdio el cliente no la hereda sola: el agente la pasa explícitamente en el `env` de la conexión. Sin llave, esa herramienta responde con un error claro y las demás siguen funcionando.
 
-6. **Usar el agente desde el cuaderno** (ADR-017), con el kernel "Python (proyecto 4)":
+6. **Google Calendar y Gmail** (ADR-008, ADR-018). Una sola vez, con la **cuenta de prueba**:
+   1. En https://console.cloud.google.com crea un proyecto y habilita **Google Calendar API** y **Gmail API**.
+   2. En *Google Auth Platform*, configura la pantalla de consentimiento (tipo *External*, en modo *Testing*) y agrega tu cuenta de prueba como *test user*.
+   3. En *Clients*, crea un cliente OAuth de tipo **Desktop app**, descarga el JSON y guárdalo como `secretos/credentials.json`.
+   4. Autoriza (abre el navegador):
+      ```bash
+      ~/environments/.proyecto4Env/bin/python -m agente.google_auth
+      ```
+      Esto crea `secretos/token.json`. `secretos/` está en `.gitignore`.
+
+   Sin esto, usa `SesionAgente(con_google=False)`. Para borrar las citas de demo: `sesion.calendario.limpiar_demo("2026-12-01", "2026-12-31")`.
+7. **Usar el agente desde el cuaderno** (ADR-017), con el kernel "Python (proyecto 4)":
    ```python
    from agente.sesion import SesionAgente
    sesion = await SesionAgente().abrir()          # con_nota_envenenada=True para el caso adversario
@@ -62,10 +73,10 @@ Documentación de diseño: [`docs/PRD.md`](docs/PRD.md) y [`docs/adr/`](docs/adr
 
 ## Estructura
 ```
-agente/        almacén, índice del historial, política, grafo (grafo.py) y sesión para el cuaderno (sesion.py)
+agente/        almacén, índice del historial, política, grafo, sesión, Calendar/Gmail (google_servicios.py) y OAuth (google_auth.py)
 datos/         semilla sintética y una nota envenenada solo para pruebas
 mcp_server/    servidor MCP propio (FastMCP, stdio)
-pruebas/       pruebas de política, almacén, historial, servidor MCP y grafo
+pruebas/       pruebas de política, almacén, historial, servidor MCP, grafo y Google (con servicios falsos)
 cuadernos/     demo en JupyterLab (pendiente)
 evidencia/     trazas y salidas antes/después (revisar que no tengan llaves)
 docs/          PRD y ADRs
